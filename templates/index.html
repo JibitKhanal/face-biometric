@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-val" id="stat-today">{{ stats.today_attendance }}</div>
+    <div class="stat-label">Today's Attendance</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-val">{{ stats.active_persons }}</div>
+    <div class="stat-label">Registered People</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-val" id="stat-fps">{{ stats.fps }}</div>
+    <div class="stat-label">Camera FPS</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-val" id="stat-faces">—</div>
+    <div class="stat-label">Faces in Frame</div>
+  </div>
+</div>
+
+<!-- Main grid: feed + controls + log -->
+<div style="display:grid;grid-template-columns:1fr 340px;gap:20px;">
+
+  <!-- Left: Camera feed -->
+  <div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <img id="camera-feed" src="/video_feed"
+           style="width:100%;display:block;border-radius:6px;background:#040810;min-height:300px;"
+           onerror="this.style.display='none'">
+      <div id="feed-offline" style="display:none;padding:60px;text-align:center;color:var(--muted)">
+        Camera offline — click Start Engine below
+      </div>
+    </div>
+
+    <!-- Camera Controls -->
+    <div class="card">
+      <div class="card-title">Camera Control</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <select id="cam-select" class="form-select" style="width:200px;">
+          <option value="-1">Auto-detect (IR preferred)</option>
+        </select>
+        <button class="btn btn-primary" onclick="startEngine()">▶ Start Engine</button>
+        <button class="btn btn-secondary" onclick="stopEngine()">■ Stop</button>
+        <button class="btn btn-secondary" onclick="trainModel()">⚡ Train Model</button>
+      </div>
+      <div id="train-msg" style="margin-top:10px;font-size:11px;color:var(--muted)"></div>
+    </div>
+  </div>
+
+  <!-- Right: Recent events -->
+  <div>
+    <div class="card" style="height:100%;max-height:640px;display:flex;flex-direction:column;">
+      <div class="card-title" style="display:flex;justify-content:space-between;">
+        <span>Live Event Feed</span>
+        <span id="event-count" style="color:var(--accent);font-size:11px;"></span>
+      </div>
+      <div id="event-list" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
+        {% for log in recent %}
+        <div class="event-item" style="padding:10px;background:var(--bg);border-radius:4px;border-left:3px solid {% if log.event=='DETECTED' %}var(--accent){% else %}var(--warn){% endif %};">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:bold;color:{% if log.event=='DETECTED' %}var(--accent){% else %}var(--warn){% endif %}">{{ log.person_name }}</span>
+            <span class="badge {% if log.event=='DETECTED' %}badge-green{% else %}badge-red{% endif %}">{{ log.event }}</span>
+          </div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">
+            {{ log.employee_id }}  ·  {{ log.created_at[11:19] }}
+            {% if log.confidence %} · {{ (log.confidence*100)|int }}% conf{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Load cameras
+async function loadCams() {
+  const cams = await fetch('/api/camera/list').then(r=>r.json());
+  const sel = document.getElementById('cam-select');
+  cams.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.index;
+    opt.textContent = `Camera ${c.index}  (${c.width}×${c.height})`;
+    sel.appendChild(opt);
+  });
+}
+loadCams();
+
+async function startEngine() {
+  const idx = parseInt(document.getElementById('cam-select').value);
+  const r = await api('/api/camera/start', 'POST', {index: idx});
+  toast(r.message, r.ok ? 'ok' : 'err');
+}
+async function stopEngine() {
+  const r = await api('/api/camera/stop');
+  toast(r.message);
+}
+async function trainModel() {
+  document.getElementById('train-msg').textContent = 'Training...';
+  const r = await api('/api/train');
+  document.getElementById('train-msg').textContent = r.message;
+  toast(r.message, r.ok ? 'ok' : 'err');
+}
+
+// Live event poll
+let eventCount = {{ recent|length }};
+async function pollEvents() {
+  try {
+    const logs = await fetch('/api/attendance/recent').then(r=>r.json());
+    const s    = await fetch('/api/status').then(r=>r.json());
+    document.getElementById('stat-fps').textContent   = s.fps;
+    document.getElementById('stat-faces').textContent = s.faces;
+
+    const list = document.getElementById('event-list');
+    if (logs.length > eventCount) {
+      const newItems = logs.slice(0, logs.length - eventCount);
+      eventCount = logs.length;
+      newItems.reverse().forEach(log => {
+        const color = log.event==='DETECTED' ? 'var(--accent)' : 'var(--warn)';
+        const badge = log.event==='DETECTED' ? 'badge-green' : 'badge-red';
+        const div = document.createElement('div');
+        div.className = 'event-item';
+        div.style = `padding:10px;background:var(--bg);border-radius:4px;border-left:3px solid ${color};animation:fadein .4s;`;
+        div.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:bold;color:${color}">${log.person_name}</span>
+            <span class="badge ${badge}">${log.event}</span>
+          </div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px;">
+            ${log.employee_id || ''}  ·  ${log.created_at.slice(11,19)}
+            ${log.confidence ? ' · ' + Math.round(log.confidence*100) + '% conf' : ''}
+          </div>`;
+        list.prepend(div);
+      });
+      // Count today
+      const today = logs.filter(l => l.event==='DETECTED' && l.created_at.startsWith(new Date().toISOString().slice(0,10)));
+      document.getElementById('stat-today').textContent = today.length;
+    }
+  } catch(e) {}
+}
+setInterval(pollEvents, 2000);
+</script>
+<style>@keyframes fadein{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}</style>
+{% endblock %}

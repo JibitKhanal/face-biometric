@@ -1,0 +1,22 @@
+[Unit]
+Description=IR Face Attendance System
+After=network.target graphical-session.target
+Wants=graphical-session.target
+
+[Service]
+Type=simple
+# ── EDIT THESE ────────────────────────────────────────
+User=YOUR_USERNAME
+WorkingDirectory=/opt/attendance-system
+ExecStart=/usr/bin/python3 /opt/attendance-system/app.py
+# ──────────────────────────────────────────────────────
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/YOUR_USERNAME/.Xauthority
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+ExecStartPre=/bin/sleep 3
+
+[Install]
+WantedBy=graphical-session.target

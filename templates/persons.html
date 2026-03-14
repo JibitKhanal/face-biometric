@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}People{% endblock %}
+{% block page_title %}People Management{% endblock %}
+{% block content %}
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+  <div>
+    <span style="color:var(--muted);font-size:12px;">{{ persons|length }} registered  ·  {{ persons|selectattr('active','equalto',1)|list|length }} active</span>
+  </div>
+  <a href="/persons/new" class="btn btn-primary">+ Add Person</a>
+</div>
+
+<!-- Search -->
+<div class="card" style="padding:12px 20px;margin-bottom:16px;">
+  <input type="text" id="search" class="form-input" placeholder="Search name, ID, department..." style="max-width:400px;" oninput="filterTable(this.value)">
+</div>
+
+<div class="card" style="padding:0;">
+  <table id="persons-table">
+    <thead>
+      <tr>
+        <th></th>
+        <th>Name</th>
+        <th>Employee ID</th>
+        <th>Department</th>
+        <th>Role</th>
+        <th>Photos</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in persons %}
+      <tr data-search="{{ p.name }} {{ p.employee_id }} {{ p.department }} {{ p.role }}">
+        <td>
+          <div class="avatar">{{ p.name[0].upper() }}</div>
+        </td>
+        <td><strong>{{ p.name }}</strong></td>
+        <td style="color:var(--muted)">{{ p.employee_id }}</td>
+        <td>{{ p.department }}</td>
+        <td>{{ p.role }}</td>
+        <td>
+          <span class="badge {% if p.sample_count > 0 %}badge-green{% else %}badge-red{% endif %}">
+            {{ p.sample_count }} photo{{ 's' if p.sample_count != 1 else '' }}
+          </span>
+        </td>
+        <td>
+          <span class="badge {% if p.active %}badge-green{% else %}badge-grey{% endif %}">
+            {% if p.active %}Active{% else %}Inactive{% endif %}
+          </span>
+        </td>
+        <td>
+          <div style="display:flex;gap:6px;">
+            <a href="/persons/{{ p.id }}" class="btn btn-secondary btn-sm">View</a>
+            <a href="/persons/{{ p.id }}/edit" class="btn btn-secondary btn-sm">Edit</a>
+            <form method="POST" action="/persons/{{ p.id }}/delete" onsubmit="return confirm('Delete {{ p.name }}?')">
+              <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">No people registered yet. <a href="/persons/new" style="color:var(--accent)">Add your first person →</a></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterTable(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('#persons-table tbody tr[data-search]').forEach(row => {
+    row.style.display = row.dataset.search.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}IR Attendance{% endblock %} — FaceID System</title>
+<style>
+:root {
+  --bg:      #080c12;
+  --panel:   #0f1520;
+  --border:  #1e2d42;
+  --accent:  #00e5a0;
+  --accent2: #0099ff;
+  --warn:    #ff5e3a;
+  --text:    #c8daea;
+  --muted:   #4a6278;
+  --font:    'Courier New', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; }
+.sidebar-logo { padding: 20px 16px 16px; border-bottom: 1px solid var(--border); }
+.sidebar-logo .brand { font-size: 14px; font-weight: bold; color: var(--accent); letter-spacing: 2px; }
+.sidebar-logo .sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.sidebar nav { flex: 1; padding: 12px 0; }
+.nav-item { display: block; padding: 10px 16px; color: var(--muted); text-decoration: none; transition: all .15s; border-left: 3px solid transparent; font-size: 12px; letter-spacing: .5px; }
+.nav-item:hover { color: var(--text); background: rgba(0,229,160,.05); }
+.nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(0,229,160,.08); }
+.nav-item .icon { display: inline-block; width: 18px; margin-right: 8px; }
+.sidebar-status { padding: 12px 16px; border-top: 1px solid var(--border); }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
+.status-dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+/* Main */
+.main { margin-left: 220px; min-height: 100vh; }
+.topbar { padding: 14px 28px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: rgba(15,21,32,.8); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 50; }
+.topbar h1 { font-size: 15px; letter-spacing: 1px; color: var(--text); }
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+#live-status { font-size: 11px; color: var(--muted); }
+.content { padding: 28px; }
+
+/* Cards */
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 20px; margin-bottom: 20px; }
+.card-title { font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 16px; }
+
+/* Stats row */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 18px; }
+.stat-val { font-size: 28px; font-weight: bold; color: var(--accent); }
+.stat-label { font-size: 10px; color: var(--muted); margin-top: 4px; letter-spacing: 1px; text-transform: uppercase; }
+
+/* Table */
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 8px 12px; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+td { padding: 10px 12px; border-bottom: 1px solid rgba(30,45,66,.6); vertical-align: middle; }
+tr:hover td { background: rgba(0,229,160,.03); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: none; border-radius: 4px; cursor: pointer; font-family: var(--font); font-size: 12px; letter-spacing: .5px; text-decoration: none; transition: all .15s; }
+.btn-primary { background: var(--accent); color: #000; font-weight: bold; }
+.btn-primary:hover { background: #00ffb0; }
+.btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger { background: transparent; border: 1px solid var(--warn); color: var(--warn); }
+.btn-danger:hover { background: var(--warn); color: #fff; }
+.btn-sm { padding: 4px 10px; font-size: 11px; }
+
+/* Badge */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 10px; letter-spacing: .5px; }
+.badge-green { background: rgba(0,229,160,.15); color: var(--accent); border: 1px solid rgba(0,229,160,.3); }
+.badge-red { background: rgba(255,94,58,.15); color: var(--warn); border: 1px solid rgba(255,94,58,.3); }
+.badge-blue { background: rgba(0,153,255,.15); color: var(--accent2); border: 1px solid rgba(0,153,255,.3); }
+.badge-grey { background: rgba(74,98,120,.2); color: var(--muted); border: 1px solid var(--border); }
+
+/* Forms */
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; font-size: 10px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+.form-input, .form-select, .form-textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 9px 12px; border-radius: 4px; font-family: var(--font); font-size: 13px; transition: border-color .15s; }
+.form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--accent); }
+.form-textarea { resize: vertical; min-height: 80px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* Upload zone */
+.upload-zone { border: 2px dashed var(--border); border-radius: 6px; padding: 40px; text-align: center; cursor: pointer; transition: all .2s; }
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(0,229,160,.05); }
+.upload-zone input[type=file] { display: none; }
+.upload-preview { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.preview-thumb { position: relative; width: 90px; height: 90px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+.preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.preview-thumb .remove { position: absolute; top: 2px; right: 2px; background: var(--warn); color: #fff; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+/* Toast */
+#toast { position: fixed; bottom: 24px; right: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 12px 20px; font-size: 12px; opacity: 0; transition: opacity .3s; z-index: 999; }
+#toast.show { opacity: 1; }
+#toast.ok { border-color: var(--accent); color: var(--accent); }
+#toast.err { border-color: var(--warn); color: var(--warn); }
+
+/* Avatar */
+.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--accent); font-weight: bold; overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Section divider */
+.divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="brand">◈ FACEID</div>
+    <div class="sub">IR Attendance System</div>
+  </div>
+  <nav>
+    <a href="/" class="nav-item {% if request.path=='/' %}active{% endif %}">
+      <span class="icon">⊞</span>Dashboard
+    </a>
+    <a href="/persons" class="nav-item {% if '/persons' in request.path %}active{% endif %}">
+      <span class="icon">◉</span>People
+    </a>
+    <a href="/attendance" class="nav-item {% if '/attendance' in request.path %}active{% endif %}">
+      <span class="icon">▤</span>Attendance Log
+    </a>
+    <a href="/settings" class="nav-item {% if '/settings' in request.path %}active{% endif %}">
+      <span class="icon">⚙</span>Settings
+    </a>
+  </nav>
+  <div class="sidebar-status">
+    <div id="sidebar-engine-status">
+      <span class="status-dot" id="dot"></span>
+      <span id="engine-label" style="font-size:11px;color:var(--muted)">Engine offline</span>
+    </div>
+    <div style="margin-top:6px;font-size:11px;color:var(--muted)" id="sidebar-fps">—</div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+    <div class="topbar-right">
+      <span id="live-status">—</span>
+      <span id="clock" style="font-size:11px;color:var(--muted)"></span>
+    </div>
+  </div>
+  <div class="content">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+// Clock
+function tick() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-GB', {hour12:false});
+}
+tick(); setInterval(tick, 1000);
+
+// Live status poll
+async function pollStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const s = await r.json();
+    const dot   = document.getElementById('dot');
+    const label = document.getElementById('engine-label');
+    const fpsEl = document.getElementById('sidebar-fps');
+    const liveEl= document.getElementById('live-status');
+    if (s.running) {
+      dot.classList.add('on');
+      label.textContent = 'Engine running';
+      label.style.color = 'var(--accent)';
+      fpsEl.textContent = `${s.fps} fps  ·  ${s.faces} face(s)`;
+      liveEl.textContent= s.recognized > 0
+        ? `◈ ${s.recognized} recognized` : 'Scanning...';
+      liveEl.style.color = s.recognized > 0 ? 'var(--accent)' : 'var(--muted)';
+    } else {
+      dot.classList.remove('on');
+      label.textContent = 'Engine offline';
+      label.style.color = 'var(--muted)';
+      fpsEl.textContent = '—';
+      liveEl.textContent= 'Engine offline';
+    }
+  } catch(e) {}
+}
+pollStatus(); setInterval(pollStatus, 2000);
+
+// Toast
+function toast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  setTimeout(() => t.className='', 3000);
+}
+
+// API helper
+async function api(url, method='POST', body=null) {
+  const opts = { method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  return r.json();
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

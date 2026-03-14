@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}{{ person.name }}{% endblock %}
+{% block page_title %}{{ person.name }}{% endblock %}
+{% block content %}
+
+<div style="display:grid;grid-template-columns:300px 1fr;gap:24px;">
+
+  <!-- Profile card -->
+  <div>
+    <div class="card" style="text-align:center;">
+      <div class="avatar" style="width:80px;height:80px;font-size:32px;margin:0 auto 16px;">{{ person.name[0].upper() }}</div>
+      <h2 style="font-size:16px;margin-bottom:4px;">{{ person.name }}</h2>
+      <div style="color:var(--muted);font-size:11px;margin-bottom:12px;">{{ person.role }}{% if person.department %} · {{ person.department }}{% endif %}</div>
+      <span class="badge {% if person.active %}badge-green{% else %}badge-grey{% endif %}">
+        {% if person.active %}Active{% else %}Inactive{% endif %}
+      </span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Details</div>
+      {% for label, val in [('Employee ID', person.employee_id), ('Email', person.email), ('Phone', person.phone), ('Notes', person.notes)] %}
+      {% if val %}
+      <div style="margin-bottom:10px;">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">{{ label }}</div>
+        <div style="margin-top:3px;font-size:12px;">{{ val }}</div>
+      </div>
+      {% endif %}
+      {% endfor %}
+      <hr class="divider">
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <a href="/persons/{{ person.id }}/edit" class="btn btn-secondary">✎ Edit</a>
+        <form method="POST" action="/persons/{{ person.id }}/toggle">
+          <button class="btn btn-secondary" style="width:100%;" type="submit">
+            {% if person.active %}⊘ Deactivate{% else %}✓ Activate{% endif %}
+          </button>
+        </form>
+        <form method="POST" action="/persons/{{ person.id }}/delete" onsubmit="return confirm('Delete {{ person.name }} and all their data?')">
+          <button class="btn btn-danger" style="width:100%;" type="submit">✕ Delete Person</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div>
+    <!-- Bulk photo upload -->
+    <div class="card">
+      <div class="card-title" style="display:flex;justify-content:space-between;">
+        <span>Face Photos ({{ samples|length }} stored)</span>
+        <button class="btn btn-primary btn-sm" onclick="document.getElementById('bulk-input').click()">+ Add More Photos</button>
+      </div>
+      <input type="file" id="bulk-input" multiple accept=".jpg,.jpeg,.png,.bmp,.webp" style="display:none" onchange="uploadBulk(this.files)">
+
+      <div id="upload-progress" style="display:none;margin-bottom:12px;">
+        <div style="font-size:11px;color:var(--accent)" id="upload-msg">Uploading...</div>
+        <div style="height:4px;background:var(--border);border-radius:2px;margin-top:6px;">
+          <div id="progress-bar" style="height:100%;background:var(--accent);border-radius:2px;width:0%;transition:width .3s;"></div>
+        </div>
+      </div>
+
+      <div class="upload-preview" id="sample-grid">
+        {% for s in samples %}
+        <div class="preview-thumb" id="sample-{{ s.id }}">
+          <img src="/uploads/{{ s.image_path.split('/')[-1] }}" onerror="this.src='/static/img/noface.png'">
+          <button class="remove" type="button" onclick="deleteSample('{{ s.id }}')">✕</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% if samples|length == 0 %}
+      <div style="text-align:center;padding:30px;color:var(--muted);font-size:12px;">
+        No photos yet. Add at least 5 photos for accurate recognition.
+      </div>
+      {% endif %}
+      {% if samples|length < 5 %}
+      <div style="margin-top:10px;padding:8px 12px;background:rgba(255,94,58,.08);border:1px solid rgba(255,94,58,.2);border-radius:4px;font-size:11px;color:var(--warn);">
+        ⚠ Only {{ samples|length }} photo{{ 's' if samples|length!=1 else '' }}. Add at least 5 for reliable detection.
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Attendance history -->
+    <div class="card">
+      <div class="card-title">Recent Attendance (last 50)</div>
+      {% if logs %}
+      <table>
+        <thead><tr><th>Time</th><th>Event</th><th>Confidence</th><th>Synced</th></tr></thead>
+        <tbody>
+        {% for l in logs %}
+        <tr>
+          <td>{{ l.created_at[:19].replace('T',' ') }}</td>
+          <td><span class="badge {% if l.event=='DETECTED' %}badge-green{% else %}badge-red{% endif %}">{{ l.event }}</span></td>
+          <td>{% if l.confidence %}{{ (l.confidence*100)|int }}%{% else %}—{% endif %}</td>
+          <td><span class="badge {% if l.synced %}badge-blue{% else %}badge-grey{% endif %}">{% if l.synced %}✓ Synced{% else %}Pending{% endif %}</span></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div style="text-align:center;padding:30px;color:var(--muted);font-size:12px;">No attendance records yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function uploadBulk(files) {
+  if (!files.length) return;
+  const fd  = new FormData();
+  [...files].forEach(f => fd.append('photos', f));
+  document.getElementById('upload-progress').style.display = 'block';
+  document.getElementById('upload-msg').textContent = `Uploading ${files.length} photo(s)...`;
+  document.getElementById('progress-bar').style.width = '30%';
+
+  const r = await fetch('/api/persons/{{ person.id }}/upload_photos', {method:'POST', body:fd});
+  const d = await r.json();
+  document.getElementById('progress-bar').style.width = '100%';
+  document.getElementById('upload-msg').textContent = `✓ Uploaded ${d.uploaded} photo(s). Retraining model...`;
+  toast(`Uploaded ${d.uploaded} photos`, 'ok');
+  setTimeout(() => { location.reload(); }, 1500);
+}
+
+async function deleteSample(sampleId) {
+  if (!confirm('Remove this photo?')) return;
+  const r = await fetch(`/api/samples/${sampleId}/delete`, {method:'POST'});
+  const d = await r.json();
+  if (d.ok) {
+    document.getElementById('sample-' + sampleId).remove();
+    toast('Photo removed', 'ok');
+  }
+}
+</script>
+{% endblock %}

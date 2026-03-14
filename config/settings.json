@@ -1,0 +1,10 @@
+{
+  "camera_index": -1,
+  "confidence_threshold": 80,
+  "cloud_endpoint": "",
+  "cloud_api_key": "",
+  "cloud_port": 5001,
+  "cloud_enabled": false,
+  "snapshot_on_detect": true,
+  "sync_interval_sec": 10
+}

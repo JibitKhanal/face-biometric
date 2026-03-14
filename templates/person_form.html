@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}{% if person %}Edit {{ person.name }}{% else %}New Person{% endif %}{% endblock %}
+{% block page_title %}{% if person %}Edit Person{% else %}Add New Person{% endif %}{% endblock %}
+{% block content %}
+
+<form method="POST" enctype="multipart/form-data" id="person-form">
+  <div style="display:grid;grid-template-columns:1fr 380px;gap:24px;">
+
+    <!-- Left: Details -->
+    <div>
+      <div class="card">
+        <div class="card-title">Personal Information</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input name="name" class="form-input" required value="{{ person.name if person else '' }}" placeholder="John Smith">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Employee / Student ID</label>
+            <input name="employee_id" class="form-input" value="{{ person.employee_id if person else '' }}" placeholder="EMP-001">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Department</label>
+            <input name="department" class="form-input" value="{{ person.department if person else '' }}" placeholder="Engineering">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Role / Position</label>
+            <input name="role" class="form-input" value="{{ person.role if person else '' }}" placeholder="Software Engineer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input name="email" class="form-input" type="email" value="{{ person.email if person else '' }}" placeholder="john@company.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input name="phone" class="form-input" value="{{ person.phone if person else '' }}" placeholder="+977 98...">
+          </div>
+        </div>
+        {% if person %}
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" name="active" {% if person.active %}checked{% endif %} style="accent-color:var(--accent)">
+            <span class="form-label" style="margin:0">Active (included in detection)</span>
+          </label>
+        </div>
+        {% endif %}
+        <div class="form-group">
+          <label class="form-label">Notes</label>
+          <textarea name="notes" class="form-textarea" placeholder="Optional notes...">{{ person.notes if person else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Photo upload -->
+    <div>
+      <div class="card">
+        <div class="card-title">Face Photos (JPEG/PNG)</div>
+        <p style="font-size:11px;color:var(--muted);margin-bottom:16px;">
+          Upload <strong style="color:var(--text)">5–20 photos</strong> per person for best accuracy.
+          Use clear, well-lit front-facing shots. IR photos work best.
+        </p>
+
+        <div class="upload-zone" id="drop-zone" onclick="document.getElementById('photo-input').click()">
+          <input type="file" name="photos" id="photo-input" multiple accept=".jpg,.jpeg,.png,.bmp,.webp" onchange="previewFiles(this.files)">
+          <div style="font-size:32px;margin-bottom:10px;">📷</div>
+          <div style="font-size:13px;color:var(--text);">Drop photos here or click to browse</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:6px;">JPG, PNG, BMP, WEBP — bulk select supported</div>
+        </div>
+
+        <div class="upload-preview" id="preview-grid"></div>
+        <div id="photo-count" style="font-size:11px;color:var(--muted);margin-top:8px;"></div>
+      </div>
+
+      <!-- Tips -->
+      <div class="card" style="background:rgba(0,229,160,.04);border-color:rgba(0,229,160,.2);">
+        <div class="card-title" style="color:var(--accent)">📌 Photo Tips</div>
+        <ul style="font-size:11px;color:var(--muted);line-height:2;list-style:none;">
+          <li>✓ Multiple angles (straight, slight left/right)</li>
+          <li>✓ Different lighting conditions</li>
+          <li>✓ With and without glasses</li>
+          <li>✓ Clear face, no obstructions</li>
+          <li>✓ Minimum 5 photos for good accuracy</li>
+          <li>⚡ IR camera photos give best results</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:12px;margin-top:8px;">
+    <button type="submit" class="btn btn-primary">
+      {% if person %}💾 Save Changes{% else %}✚ Add Person{% endif %}
+    </button>
+    <a href="{% if person %}/persons/{{ person.id }}{% else %}/persons{% endif %}" class="btn btn-secondary">Cancel</a>
+  </div>
+</form>
+
+{% endblock %}
+{% block scripts %}
+<script>
+// Drag and drop
+const zone = document.getElementById('drop-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('drag');
+  previewFiles(e.dataTransfer.files);
+  // Merge into input
+  const dt = new DataTransfer();
+  const existing = document.getElementById('photo-input').files;
+  [...existing, ...e.dataTransfer.files].forEach(f => dt.items.add(f));
+  document.getElementById('photo-input').files = dt.files;
+});
+
+function previewFiles(files) {
+  const grid  = document.getElementById('preview-grid');
+  const count = document.getElementById('photo-count');
+  [...files].forEach(f => {
+    if (!f.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const wrap = document.createElement('div');
+      wrap.className = 'preview-thumb';
+      wrap.innerHTML = `<img src="${e.target.result}"><button class="remove" type="button" onclick="this.parentNode.remove();updateCount()">✕</button>`;
+      grid.appendChild(wrap);
+      updateCount();
+    };
+    reader.readAsDataURL(f);
+  });
+  updateCount();
+}
+
+function updateCount() {
+  const n = document.querySelectorAll('.preview-thumb').length;
+  const el = document.getElementById('photo-count');
+  if (n > 0) {
+    el.textContent = `${n} photo${n>1?'s':''} selected`;
+    el.style.color = n >= 5 ? 'var(--accent)' : 'var(--warn)';
+  } else {
+    el.textContent = '';
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block content %}
+
+<form method="POST">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+
+  <!-- Cloud sync -->
+  <div class="card">
+    <div class="card-title">☁ Cloud Sync</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:16px;">
+      When a face is detected, the system POSTs a JSON event to your cloud server and optionally sends a TCP signal on the specified port.
+    </p>
+
+    <div class="form-group">
+      <label class="form-label">Cloud HTTP Endpoint (URL)</label>
+      <input name="cloud_endpoint" class="form-input" value="{{ settings.cloud_endpoint }}"
+             placeholder="http://192.168.1.100:8080/attendance">
+      <div style="font-size:10px;color:var(--muted);margin-top:4px;">POST JSON: {event, person_name, employee_id, confidence, timestamp, device_id}</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">API Key / Bearer Token (optional)</label>
+      <input name="cloud_api_key" class="form-input" type="password" value="{{ settings.cloud_api_key }}"
+             placeholder="sk-...">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">TCP Signal Port (for socket listener)</label>
+      <input name="cloud_port" class="form-input" value="{{ settings.cloud_port }}" placeholder="5001">
+      <div style="font-size:10px;color:var(--muted);margin-top:4px;">Sends raw JSON over TCP to extracted host:port for lightweight listeners.</div>
+    </div>
+
+    <div class="form-group">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <input type="checkbox" name="cloud_enabled" {% if settings.cloud_enabled=='1' %}checked{% endif %} style="accent-color:var(--accent)">
+        <span class="form-label" style="margin:0">Enable cloud sync</span>
+      </label>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Retry Interval (seconds)</label>
+      <input name="sync_interval_sec" class="form-input" value="{{ settings.sync_interval_sec }}" style="max-width:120px;">
+    </div>
+
+    <button type="button" class="btn btn-secondary" onclick="testCloud()" style="margin-top:4px;">⚡ Test Connection</button>
+    <div id="cloud-test-result" style="margin-top:10px;font-size:12px;"></div>
+
+    <!-- Cloud payload example -->
+    <div style="margin-top:16px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:12px;">
+      <div style="font-size:10px;color:var(--muted);margin-bottom:6px;letter-spacing:1px;">EXAMPLE PAYLOAD</div>
+      <pre style="font-size:11px;color:var(--accent2);line-height:1.6;">{
+  "event":       "DETECTED",
+  "person_name": "John Smith",
+  "employee_id": "EMP-001",
+  "confidence":  0.92,
+  "timestamp":   "2025-03-13T09:15:30",
+  "device_id":   "reception-pc-01"
+}</pre>
+    </div>
+  </div>
+
+  <!-- Detection settings -->
+  <div>
+    <div class="card">
+      <div class="card-title">🔍 Detection Settings</div>
+
+      <div class="form-group">
+        <label class="form-label">Recognition Confidence Threshold (LBPH distance, lower = stricter)</label>
+        <input name="confidence_thresh" class="form-input" value="{{ settings.confidence_thresh }}"
+               placeholder="80" style="max-width:120px;">
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;">
+          Lower = fewer false positives. Range 40–120. Default: 80.
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" name="snapshot_on_detect" {% if settings.snapshot_on_detect=='1' %}checked{% endif %} style="accent-color:var(--accent)">
+          <span class="form-label" style="margin:0">Save snapshot on each detection</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card" style="background:rgba(0,153,255,.04);border-color:rgba(0,153,255,.2);">
+      <div class="card-title" style="color:var(--accent2)">🖥 Cloud Server Setup Guide</div>
+      <div style="font-size:11px;color:var(--muted);line-height:2;">
+        <p style="margin-bottom:8px;">Your cloud server needs an HTTP endpoint that accepts POST with JSON body. Minimal example (Python/Flask):</p>
+        <pre style="background:var(--bg);padding:10px;border-radius:4px;font-size:10px;color:var(--text);line-height:1.6;">from flask import Flask, request
+app = Flask(__name__)
+
+@app.route('/attendance', methods=['POST'])
+def attend():
+    data = request.json
+    print(f"{data['person_name']} attended at {data['timestamp']}")
+    # Save to DB, send alert, etc.
+    return {'ok': True}, 200
+
+app.run(host='0.0.0.0', port=8080)</pre>
+        <p style="margin-top:8px;">Or receive TCP socket signals (raw JSON lines) on port {{ settings.cloud_port }}.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div style="margin-top:8px;">
+  <button type="submit" class="btn btn-primary">💾 Save Settings</button>
+</div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function testCloud() {
+  const el = document.getElementById('cloud-test-result');
+  el.textContent = 'Testing...';
+  el.style.color = 'var(--muted)';
+  const r = await api('/api/cloud/test');
+  el.textContent = (r.ok ? '✓ ' : '✕ ') + r.message;
+  el.style.color = r.ok ? 'var(--accent)' : 'var(--warn)';
+}
+</script>
+{% endblock %}
